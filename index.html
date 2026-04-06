@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>干支日柱 × 交通事故統計分析</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f8f7f4;color:#2c2c2a;line-height:1.6;padding:1.5rem;max-width:960px;margin:0 auto;}
+@media(prefers-color-scheme:dark){body{background:#1a1a1a;color:#e0ddd5;}}
+h1{font-size:22px;font-weight:500;margin-bottom:4px;}
+.subtitle{font-size:13px;color:#888;margin-bottom:1.5rem;}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:1.5rem;}
+.card{background:#fff;border-radius:10px;padding:1rem;border:0.5px solid rgba(0,0,0,0.08);}
+@media(prefers-color-scheme:dark){.card{background:#242424;border-color:rgba(255,255,255,0.08);}}
+.card-label{font-size:12px;color:#888;margin-bottom:2px;}
+.card-value{font-size:20px;font-weight:500;}
+.card-sub{font-size:11px;color:#aaa;margin-top:2px;}
+.highlight{color:#D85A30;}
+.tabs{display:flex;gap:6px;margin-bottom:1rem;flex-wrap:wrap;}
+.tab{padding:6px 14px;border-radius:8px;border:0.5px solid rgba(0,0,0,0.12);background:transparent;cursor:pointer;font-size:13px;color:#555;transition:all .15s;}
+.tab:hover{background:rgba(0,0,0,0.04);}
+.tab.active{background:#2c2c2a;color:#fff;border-color:#2c2c2a;}
+@media(prefers-color-scheme:dark){
+  .tab{border-color:rgba(255,255,255,0.12);color:#aaa;}
+  .tab:hover{background:rgba(255,255,255,0.06);}
+  .tab.active{background:#e0ddd5;color:#1a1a1a;border-color:#e0ddd5;}
+}
+.view{display:none;}
+.view.active{display:block;}
+.chart-wrap{position:relative;width:100%;}
+.info-box{margin-top:12px;padding:12px 16px;background:#e6f1fb;border-radius:8px;font-size:13px;color:#0c447c;}
+@media(prefers-color-scheme:dark){.info-box{background:#042c53;color:#85b7eb;}}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:8px;font-size:12px;color:#888;justify-content:center;}
+.legend-dot{display:inline-block;border-radius:50%;}
+.footer{margin-top:2rem;padding-top:1rem;border-top:0.5px solid rgba(0,0,0,0.08);font-size:11px;color:#aaa;text-align:center;}
+@media(prefers-color-scheme:dark){.footer{border-color:rgba(255,255,255,0.08);}}
+</style>
+</head>
+<body>
+
+<h1>干支日柱 × 交通事故統計分析</h1>
+<div class="subtitle">資料來源：政府資料開放平台 A2 類交通事故（民國 102-110 年） ─ 共 2,861,783 筆</div>
+
+<div class="cards">
+  <div class="card">
+    <div class="card-label">資料期間</div>
+    <div class="card-value">9 年</div>
+    <div class="card-sub">2013 ~ 2021</div>
+  </div>
+  <div class="card">
+    <div class="card-label">總事故數</div>
+    <div class="card-value">2,861,783</div>
+    <div class="card-sub">A2 類交通事故</div>
+  </div>
+  <div class="card">
+    <div class="card-label">每日平均</div>
+    <div class="card-value">870.6 件</div>
+    <div class="card-sub">標準差 156.4</div>
+  </div>
+  <div class="card">
+    <div class="card-label">己酉日排名</div>
+    <div class="card-value highlight">第 4 / 60</div>
+    <div class="card-sub">平均 890.5 件 (+2.3%)</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('rank')">60 日柱排名</button>
+  <button class="tab" onclick="switchTab('scatter')">金氣 vs 事故</button>
+  <button class="tab" onclick="switchTab('wuxing')">地支五行</button>
+  <button class="tab" onclick="switchTab('weekday')">星期控制</button>
+  <button class="tab" onclick="switchTab('metal')">金氣分組</button>
+</div>
+
+<div id="view-rank" class="view active">
+  <div class="chart-wrap" style="height:1400px;"><canvas id="chartRank"></canvas></div>
+</div>
+<div id="view-scatter" class="view">
+  <div class="chart-wrap" style="height:420px;"><canvas id="chartScatter"></canvas></div>
+  <div class="legend" id="scatter-legend"></div>
+  <div class="info-box" style="margin-top:12px;">
+    己酉日（金氣 +4）位於散點圖右上方，屬於高金氣高事故群。但整體來看，金氣指數與事故數之間的線性相關性並不強烈，說明日柱對事故的影響是多維度的，不能單靠金氣一個指標解釋。
+  </div>
+</div>
+<div id="view-wuxing" class="view">
+  <div class="chart-wrap" style="height:320px;"><canvas id="chartWuxing"></canvas></div>
+  <div class="info-box">
+    地支屬金的日子（申、酉）平均事故數 875.3 件，為五行之首。地支屬木的日子（寅、卯）最低，為 867.9 件。金日比木日高出約 0.8%。
+  </div>
+</div>
+<div id="view-weekday" class="view">
+  <div class="chart-wrap" style="height:320px;"><canvas id="chartWeekday"></canvas></div>
+  <div class="info-box">
+    星期對事故的影響（週五最高 955、週日最低 695，差距 37%）遠大於日柱的影響（±3%）。但控制星期幾後，己酉日調整平均仍為 889.7 件（+2.2%），顯示日柱效應獨立存在。
+  </div>
+</div>
+<div id="view-metal" class="view">
+  <div class="chart-wrap" style="height:320px;"><canvas id="chartMetal"></canvas></div>
+  <div class="info-box">
+    高金氣日柱（指數 4~6）的平均事故數 875.9 件，高於中性日柱（指數 0~1）的 868.6 件，差距約 0.8%。趨勢方向與命理預測一致，但幅度不大。
+  </div>
+</div>
+
+<div class="footer">
+  分析工具：干支日柱 × 交通事故分析 ─ 資料來源：data.gov.tw/dataset/12197<br>
+  干支計算基準：2026/4/5 = 戊申日 ─ 製作日期：2026/04/06
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const DATA = [
+  {gz:"庚戌",mean:898.1,metal:4,fire:0},{gz:"丁巳",mean:893.5,metal:-2,fire:6},
+  {gz:"辛酉",mean:892.4,metal:6,fire:0},{gz:"己酉",mean:890.5,metal:4,fire:0},
+  {gz:"丁亥",mean:889.3,metal:-1,fire:2},{gz:"丙申",mean:888.9,metal:2,fire:3},
+  {gz:"乙未",mean:883.7,metal:1,fire:1},{gz:"壬寅",mean:883.0,metal:0,fire:0},
+  {gz:"丁酉",mean:883.0,metal:2,fire:3},{gz:"癸亥",mean:882.6,metal:0,fire:-2},
+  {gz:"丁卯",mean:882.4,metal:-1,fire:4},{gz:"癸巳",mean:881.0,metal:-1,fire:2},
+  {gz:"庚申",mean:880.2,metal:6,fire:0},{gz:"甲寅",mean:879.7,metal:0,fire:2},
+  {gz:"癸丑",mean:879.4,metal:1,fire:-1},{gz:"辛卯",mean:879.2,metal:3,fire:1},
+  {gz:"壬子",mean:878.8,metal:0,fire:-2},{gz:"戊辰",mean:878.1,metal:2,fire:0},
+  {gz:"丙辰",mean:877.3,metal:0,fire:3},{gz:"己未",mean:877.3,metal:2,fire:0},
+  {gz:"戊戌",mean:876.2,metal:2,fire:0},{gz:"癸未",mean:875.6,metal:1,fire:-1},
+  {gz:"乙巳",mean:875.1,metal:-1,fire:4},{gz:"壬辰",mean:874.7,metal:1,fire:-1},
+  {gz:"丙午",mean:874.7,metal:-2,fire:6},{gz:"丁未",mean:874.3,metal:0,fire:3},
+  {gz:"辛亥",mean:873.8,metal:3,fire:-1},{gz:"庚午",mean:873.7,metal:2,fire:3},
+  {gz:"壬戌",mean:872.4,metal:1,fire:-1},{gz:"辛丑",mean:871.6,metal:4,fire:0},
+  {gz:"癸酉",mean:871.5,metal:3,fire:-1},{gz:"丙戌",mean:871.5,metal:0,fire:3},
+  {gz:"甲子",mean:871.3,metal:0,fire:0},{gz:"戊午",mean:870.6,metal:0,fire:3},
+  {gz:"乙亥",mean:869.9,metal:0,fire:0},{gz:"戊申",mean:868.5,metal:4,fire:0},
+  {gz:"甲申",mean:868.4,metal:3,fire:1},{gz:"乙卯",mean:866.5,metal:0,fire:2},
+  {gz:"癸卯",mean:866.5,metal:0,fire:0},{gz:"己丑",mean:866.1,metal:2,fire:0},
+  {gz:"乙丑",mean:865.3,metal:1,fire:1},{gz:"丙寅",mean:864.9,metal:-1,fire:4},
+  {gz:"甲辰",mean:864.0,metal:1,fire:1},{gz:"庚子",mean:863.8,metal:3,fire:-1},
+  {gz:"壬午",mean:863.7,metal:-1,fire:2},{gz:"戊子",mean:861.7,metal:1,fire:-1},
+  {gz:"己巳",mean:861.1,metal:0,fire:3},{gz:"己亥",mean:859.3,metal:1,fire:-1},
+  {gz:"乙酉",mean:859.2,metal:3,fire:1},{gz:"丙子",mean:855.7,metal:-1,fire:2},
+  {gz:"甲午",mean:854.1,metal:-1,fire:4},{gz:"戊寅",mean:853.3,metal:1,fire:1},
+  {gz:"辛未",mean:853.3,metal:4,fire:0},{gz:"庚辰",mean:852.7,metal:4,fire:0},
+  {gz:"庚寅",mean:852.5,metal:3,fire:1},{gz:"己卯",mean:851.0,metal:1,fire:1},
+  {gz:"辛巳",mean:851.0,metal:2,fire:3},{gz:"壬申",mean:850.7,metal:3,fire:-1},
+  {gz:"甲戌",mean:847.5,metal:1,fire:1},{gz:"丁丑",mean:843.5,metal:0,fire:3}
+];
+const MEAN = 870.6;
+const isDk = matchMedia('(prefers-color-scheme:dark)').matches;
+const tc = isDk?'#e0ddd5':'#2c2c2a';
+const gc = isDk?'rgba(255,255,255,0.07)':'rgba(0,0,0,0.05)';
+
+const charts = {};
+
+function switchTab(id) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('view-'+id).classList.add('active');
+  event.target.classList.add('active');
+  if (id==='scatter'&&!charts.scatter) buildScatter();
+  if (id==='wuxing'&&!charts.wuxing) buildWuxing();
+  if (id==='weekday'&&!charts.weekday) buildWeekday();
+  if (id==='metal'&&!charts.metal) buildMetal();
+}
+
+// Rank chart
+const sorted = [...DATA].sort((a,b)=>a.mean-b.mean);
+charts.rank = new Chart(document.getElementById('chartRank'),{
+  type:'bar',
+  data:{
+    labels:sorted.map(d=>d.gz),
+    datasets:[{
+      data:sorted.map(d=>d.mean),
+      backgroundColor:sorted.map(d=>d.gz==='己酉'?'#D85A30':(d.mean>MEAN?(isDk?'#5DCAA5':'#1D9E75'):(isDk?'#85B7EB':'#3266ad'))),
+      borderRadius:2
+    }]
+  },
+  options:{
+    indexAxis:'y',responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{const d=sorted[ctx.dataIndex];const df=((d.mean-MEAN)/MEAN*100).toFixed(1);return `平均 ${d.mean} 件（${df>0?'+':''}${df}%）金氣=${d.metal>0?'+':''}${d.metal}`;}}}},
+    scales:{
+      x:{grid:{color:gc},ticks:{color:tc,font:{size:11}},title:{display:true,text:'平均每日事故數',color:tc,font:{size:12}},min:835,max:905},
+      y:{grid:{display:false},ticks:{color:ctx=>sorted[ctx.index]?.gz==='己酉'?'#D85A30':tc,font:{size:11,weight:ctx=>sorted[ctx.index]?.gz==='己酉'?'bold':'normal'}}}
+    }
+  },
+  plugins:[{id:'ml',afterDraw(ch){const x=ch.scales.x.getPixelForValue(MEAN);const ctx2=ch.ctx;ctx2.save();ctx2.strokeStyle=isDk?'rgba(255,255,255,0.35)':'rgba(0,0,0,0.25)';ctx2.lineWidth=1.5;ctx2.setLineDash([4,4]);ctx2.beginPath();ctx2.moveTo(x,ch.chartArea.top);ctx2.lineTo(x,ch.chartArea.bottom);ctx2.stroke();ctx2.setLineDash([]);ctx2.fillStyle=tc;ctx2.font='11px sans-serif';ctx2.fillText('平均 '+MEAN,x+4,ch.chartArea.top+14);ctx2.restore();}}]
+});
+
+function buildScatter(){
+  const pts=DATA.map(d=>({x:d.metal,y:d.mean,gz:d.gz}));
+  const clr=pts.map(d=>d.gz==='己酉'?'#D85A30':(d.gz==='辛酉'||d.gz==='庚申')?'#993556':(isDk?'#85B7EB':'#3266ad'));
+  const sz=pts.map(d=>d.gz==='己酉'?10:(d.gz==='辛酉'||d.gz==='庚申')?7:5);
+  charts.scatter=new Chart(document.getElementById('chartScatter'),{
+    type:'scatter',
+    data:{datasets:[{data:pts,backgroundColor:clr,pointRadius:sz,pointHoverRadius:sz.map(s=>s+2)}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{const p=pts[ctx.dataIndex];return `${p.gz}：平均 ${p.y} 件，金氣 ${p.x>0?'+':''}${p.x}`;}}}},
+      scales:{
+        x:{grid:{color:gc},ticks:{color:tc},title:{display:true,text:'金氣指數',color:tc,font:{size:12}},min:-3,max:7},
+        y:{grid:{color:gc},ticks:{color:tc},title:{display:true,text:'平均每日事故數',color:tc,font:{size:12}},min:838,max:905}
+      }
+    }
+  });
+  document.getElementById('scatter-legend').innerHTML=
+    '<span style="display:inline-flex;align-items:center;gap:4px;"><span class="legend-dot" style="width:12px;height:12px;background:#D85A30;"></span>己酉</span>'+
+    '<span style="display:inline-flex;align-items:center;gap:4px;"><span class="legend-dot" style="width:8px;height:8px;background:#993556;"></span>庚申/辛酉（金氣最高）</span>'+
+    '<span style="display:inline-flex;align-items:center;gap:4px;"><span class="legend-dot" style="width:6px;height:6px;background:'+(isDk?'#85B7EB':'#3266ad')+';"></span>其他日柱</span>';
+}
+
+function buildWuxing(){
+  const wx={金:875.3,水:870.6,土:870.1,火:869.8,木:867.9};
+  const wc={金:isDk?'#EF9F27':'#BA7517',木:isDk?'#97C459':'#639922',水:isDk?'#85B7EB':'#378ADD',火:isDk?'#F09595':'#E24B4A',土:isDk?'#B4B2A9':'#888780'};
+  const ks=Object.keys(wx);
+  charts.wuxing=new Chart(document.getElementById('chartWuxing'),{
+    type:'bar',
+    data:{labels:ks.map(w=>w+'日'),datasets:[{data:ks.map(w=>wx[w]),backgroundColor:ks.map(w=>wc[w]),borderRadius:4}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{const v=ctx.raw;const d=((v-MEAN)/MEAN*100).toFixed(1);return `${v} 件 (${d>0?'+':''}${d}%)`;}}}},
+      scales:{x:{grid:{display:false},ticks:{color:tc,font:{size:13}}},y:{grid:{color:gc},ticks:{color:tc},min:865,max:878,title:{display:true,text:'平均每日事故數',color:tc,font:{size:12}}}}
+    }
+  });
+}
+
+function buildWeekday(){
+  const wd={週一:903.4,週二:900.7,週三:914.3,週四:904.1,週五:955.4,週六:820.9,週日:695.2};
+  const wk=Object.keys(wd);
+  const wdc=wk.map(w=>(w==='週六'||w==='週日')?(isDk?'#5DCAA5':'#1D9E75'):(isDk?'#85B7EB':'#3266ad'));
+  charts.weekday=new Chart(document.getElementById('chartWeekday'),{
+    type:'bar',
+    data:{labels:wk,datasets:[{data:wk.map(w=>wd[w]),backgroundColor:wdc,borderRadius:4}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>Math.round(ctx.raw)+' 件/天'}}},
+      scales:{x:{grid:{display:false},ticks:{color:tc,font:{size:13}}},y:{grid:{color:gc},ticks:{color:tc},title:{display:true,text:'平均每日事故數',color:tc,font:{size:12}}}}
+    }
+  });
+}
+
+function buildMetal(){
+  const mg={'低金 (-2~-1)':873.4,'中性 (0~1)':868.6,'中金 (2~3)':869.6,'高金 (4~6)':875.9};
+  const mk=Object.keys(mg);
+  const mc=[isDk?'#85B7EB':'#3266ad',isDk?'#B4B2A9':'#888780',isDk?'#EF9F27':'#BA7517',isDk?'#F09595':'#E24B4A'];
+  charts.metal=new Chart(document.getElementById('chartMetal'),{
+    type:'bar',
+    data:{labels:mk,datasets:[{data:mk.map(k=>mg[k]),backgroundColor:mc,borderRadius:4}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{const v=ctx.raw;const d=((v-MEAN)/MEAN*100).toFixed(1);return `${v} 件 (${d>0?'+':''}${d}%)`;}}}},
+      scales:{x:{grid:{display:false},ticks:{color:tc,font:{size:12}}},y:{grid:{color:gc},ticks:{color:tc},min:865,max:880,title:{display:true,text:'平均每日事故數',color:tc,font:{size:12}}}}
+    }
+  });
+}
+</script>
+</body>
+</html>
